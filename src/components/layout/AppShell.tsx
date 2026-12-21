@@ -31,7 +31,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
           拾页
         </span>
         <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-[0.22em] text-white/40">
-          AI 卡片笔记
+          AI 对话记录
         </span>
       </span>
     </Link>

@@ -6,6 +6,7 @@ import {
   DEFAULT_TYPE_COLOR,
   type AISession,
   type AppSettings,
+  type AssistantMessage,
   type Card,
   type CardType,
   type SubCard,
@@ -24,6 +25,7 @@ export class AppDatabase extends Dexie {
   cardTypes!: Table<CardType, string>;
   tags!: Table<Tag, string>;
   aiSessions!: Table<AISession, string>;
+  assistantMessages!: Table<AssistantMessage, string>;
   settings!: Table<SettingRow, string>;
 
   constructor() {
@@ -34,6 +36,15 @@ export class AppDatabase extends Dexie {
       cardTypes: 'id, name, sortOrder',
       tags: 'id, parentId, path, sortOrder',
       aiSessions: 'id, createdAt, status',
+      settings: 'key',
+    });
+    this.version(2).stores({
+      cards: 'id, updatedAt, createdAt, cardTypeId, sortOrder, *tagIds',
+      subCards: 'id, parentCardId, sortOrder',
+      cardTypes: 'id, name, sortOrder',
+      tags: 'id, parentId, path, sortOrder',
+      aiSessions: 'id, createdAt, status',
+      assistantMessages: 'id, createdAt',
       settings: 'key',
     });
   }

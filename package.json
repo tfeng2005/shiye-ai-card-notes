@@ -1,9 +1,9 @@
 {
   "name": "ai-card-notes",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
-  "description": "拾页 · AI 卡片笔记（本地优先 Web/PWA）",
+  "description": "拾页 · AI 对话记录（本地优先 Web/PWA）",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

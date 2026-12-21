@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { db } from '../db';
+import { db, getSettings } from '../db';
 import { getApiKey } from '../secrets';
 import { prepareSessionForRetry } from '../sessions';
 import { type AIOutput, type AISession, type CardType, type Tag } from '../types';
@@ -80,7 +80,8 @@ async function runGeneration(sessionId: string, controller: AbortController): Pr
       targetCardTypeId: failureTarget.targetCardTypeId,
       targetTagIds: failureTarget.targetTagIds,
     };
-    const request = buildAIRequestPayload(requestSession, types, tags);
+    const appSettings = await getSettings();
+    const request = buildAIRequestPayload(requestSession, types, tags, appSettings.organizeRules);
     const apiKey = await getApiKey();
     if (!apiKey) {
       throw new AIError('AI_NO_KEY', friendlyAIErrorMessage('AI_NO_KEY'), false);

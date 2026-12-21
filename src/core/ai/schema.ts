@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type AIOutput, type CardType } from '../types';
+import { type AIOutput, type CardType, type TagReorgAction } from '../types';
 import { normalizeTagPath, uniq } from '../utils';
 import { AIError, friendlyAIErrorMessage } from './errors';
 
@@ -95,5 +95,66 @@ export function resolveDraftForSession(
     },
     cardTypeId: resolved.id,
     warnings,
+  };
+}
+
+const tagActionSchema = z.object({
+  type: z.string(),
+  from: z.array(z.string()).default([]),
+  to: z.string().default(''),
+  reason: z.string().optional(),
+});
+
+const assistantResponseSchema = z.object({
+  reply: z.string().trim().min(1),
+  remember: z.string().nullish(),
+  tagActions: z.array(tagActionSchema).optional(),
+});
+
+export interface AssistantResponse {
+  reply: string;
+  remember?: string;
+  tagActions: TagReorgAction[];
+}
+
+/** 解析对话助手的回复：reply 必填，remember / tagActions 可选 */
+export function parseAssistantResponse(raw: string): AssistantResponse {
+  if (!raw.trim()) {
+    throw new AIError('AI_EMPTY_RESPONSE', friendlyAIErrorMessage('AI_EMPTY_RESPONSE'));
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(stripJsonCodeFence(raw));
+  } catch {
+    throw new AIError('AI_INVALID_JSON', friendlyAIErrorMessage('AI_INVALID_JSON'));
+  }
+  const result = assistantResponseSchema.safeParse(json);
+  if (!result.success) {
+    throw new AIError('AI_SCHEMA_INVALID', friendlyAIErrorMessage('AI_SCHEMA_INVALID'));
+  }
+  const data = result.data;
+  // 不合法的建议直接丢弃，不影响整条回复
+  const actions = (data.tagActions ?? [])
+    .map((action) => ({
+      type: action.type,
+      from: action.from.map((x) => x.trim()).filter(Boolean),
+      to: action.to.trim(),
+      reason: action.reason?.trim() || undefined,
+    }))
+    .filter((action) => {
+      if (action.type !== 'merge' && action.type !== 'rename' && action.type !== 'move') return false;
+      if (!action.to || action.from.length === 0) return false;
+      if (action.type !== 'merge' && action.from.length !== 1) return false;
+      return true;
+    });
+  return {
+    reply: data.reply.trim(),
+    remember: data.remember?.trim() || undefined,
+    tagActions: actions.map((action) => ({
+      type: action.type as TagReorgAction['type'],
+      from: action.from,
+      to: action.to,
+      reason: action.reason,
+    })),
   };
 }

@@ -92,6 +92,7 @@ export function AIPage() {
   const [inputText, setInputText] = useState('');
   const [targetTypeId, setTargetTypeId] = useState('');
   const [targetTagIds, setTargetTagIds] = useState<string[]>([]);
+  const [extraInstructions, setExtraInstructions] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const typeList = cardTypes ?? [];
@@ -139,6 +140,7 @@ export function AIPage() {
         model: settings.model,
         temperature: settings.temperature,
         stream: settings.stream,
+        instructions: extraInstructions,
       });
       void startGeneration(session.id);
       navigate(`/ai/sessions/${session.id}`);
@@ -170,14 +172,24 @@ export function AIPage() {
               先生成草稿并预览，确认后才会写入卡片库。
             </p>
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => navigate('/settings?tab=ai')}
-          >
-            <Settings2 size={14} />
-            AI 设置
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate('/ai/assistant')}
+            >
+              <Sparkles size={14} />
+              整理助手
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate('/settings?tab=ai')}
+            >
+              <Settings2 size={14} />
+              AI 设置
+            </Button>
+          </div>
         </div>
 
         <div className="mt-7 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_336px]">
@@ -257,6 +269,18 @@ export function AIPage() {
                 </div>
               </div>
 
+              <div className="mt-4">
+                <FieldLabel hint="可选，只对这一次生效">本次补充说明</FieldLabel>
+                <AutoTextarea
+                  value={extraInstructions}
+                  onChange={(event) => setExtraInstructions(event.target.value)}
+                  placeholder="例如：这次只要两张子卡；标签别超过两个。"
+                  aria-label="本次补充说明"
+                  className="form-input"
+                  style={{ minHeight: 54, fontSize: 13 }}
+                />
+              </div>
+
               <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px] text-[#8e877a]">
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#f5f2eb] px-2.5 py-1">
                   <Sparkles size={11} className="text-[#6d5ae6]" />
@@ -267,6 +291,9 @@ export function AIPage() {
                 </span>
                 <span className="rounded-full bg-[#f5f2eb] px-2.5 py-1">
                   {settings.stream ? '流式输出 开' : '流式输出 关'}
+                </span>
+                <span className="rounded-full bg-[#f5f2eb] px-2.5 py-1">
+                  {settings.organizeRules ? '整理规则 已设置' : '整理规则 未设置'}
                 </span>
                 <button
                   type="button"

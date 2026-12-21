@@ -164,7 +164,7 @@ export async function callDeepSeek(options: CallDeepSeekOptions): Promise<string
     stream,
     response_format: { type: 'json_object' },
     messages: [
-      { role: 'system', content: buildSystemPrompt() },
+      { role: 'system', content: buildSystemPrompt(request.options?.instructions) },
       { role: 'user', content: JSON.stringify(request) },
     ],
   };
@@ -208,6 +208,89 @@ export async function callDeepSeek(options: CallDeepSeekOptions): Promise<string
       throw new AIError('AI_NETWORK', friendlyAIErrorMessage('AI_NETWORK'), true);
     }
     throw new AIError('AI_UNKNOWN', 'AI 整理失败，原文已保留。可以重试或直接保存为普通卡片。', true);
+  } finally {
+    window.clearTimeout(timer);
+    signal?.removeEventListener('abort', abortFromCaller);
+  }
+}
+
+export interface AssistantChatOptions {
+  apiKey: string;
+  model: string;
+  temperature: number;
+  stream: boolean;
+  systemPrompt: string;
+  history: Array<{ role: 'user' | 'assistant'; content: string }>;
+  onDelta?: (accumulated: string) => void;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+/** 对话式整理助手：直接发 messages（system + 历史 + 用户），返回模型文本 */
+export async function callAssistantChat(options: AssistantChatOptions): Promise<string> {
+  const { apiKey, model, temperature, stream, systemPrompt, history, onDelta, signal } = options;
+  if (!apiKey) throw new AIError('AI_NO_KEY', friendlyAIErrorMessage('AI_NO_KEY'), false);
+  const controller = new AbortController();
+  let timedOut = false;
+  let userAborted = false;
+  const timeoutMs = options.timeoutMs ?? 120_000;
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const abortFromCaller = () => {
+    userAborted = true;
+    controller.abort();
+  };
+  if (signal) {
+    if (signal.aborted) abortFromCaller();
+    else signal.addEventListener('abort', abortFromCaller, { once: true });
+  }
+  const payload = {
+    model,
+    temperature,
+    stream,
+    response_format: { type: 'json_object' },
+    messages: [
+      { role: 'system', content: systemPrompt },
+      ...history.map((m) => ({ role: m.role, content: m.content })),
+    ],
+  };
+  try {
+    const response = await fetch(DEEPSEEK_CHAT_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+      redirect: 'error',
+    });
+    if (!response.ok) {
+      const body = await readErrorBody(response);
+      throw errorForHttp(response.status, body);
+    }
+    const contentType = response.headers.get('content-type') ?? '';
+    if (stream && contentType.includes('text/event-stream')) {
+      return await readStream(response, onDelta);
+    }
+    const data: unknown = await response.json();
+    const content = extractContentFromJson(data);
+    if (!content.trim()) {
+      throw new AIError('AI_EMPTY_RESPONSE', friendlyAIErrorMessage('AI_EMPTY_RESPONSE'), true);
+    }
+    return content;
+  } catch (error) {
+    if (error instanceof AIError) throw error;
+    if (timedOut) throw new AIError('AI_TIMEOUT', friendlyAIErrorMessage('AI_TIMEOUT'), true);
+    if (userAborted || (error instanceof DOMException && error.name === 'AbortError')) {
+      throw new AIError('AI_ABORTED', friendlyAIErrorMessage('AI_ABORTED'), true);
+    }
+    if (error instanceof TypeError) {
+      throw new AIError('AI_NETWORK', friendlyAIErrorMessage('AI_NETWORK'), true);
+    }
+    throw new AIError('AI_UNKNOWN', '对话失败，请稍后重试。', true);
   } finally {
     window.clearTimeout(timer);
     signal?.removeEventListener('abort', abortFromCaller);

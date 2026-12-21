@@ -1,5 +1,5 @@
 import { db } from './db';
-import { type Tag } from './types';
+import { type Tag, type TagReorgAction } from './types';
 import { isValidTagSegment, newId, normalizeTagPath, nowIso, uniq } from './utils';
 
 export interface TagTreeNode extends Tag {
@@ -389,4 +389,60 @@ export async function deleteTag(tagId: string, mode: DeleteTagMode = 'promote'):
     if (dirtyTypes.length) await db.cardTypes.bulkPut(dirtyTypes);
     if (dirtySessions.length) await db.aiSessions.bulkPut(dirtySessions);
   });
+}
+
+export interface TagReorgResult {
+  action: TagReorgAction;
+  ok: boolean;
+  message: string;
+}
+
+function findTagByPath(tags: Tag[], path: string): Tag | undefined {
+  const target = normalizeTagPath(path);
+  return tags.find((tag) => tag.path === target) || tags.find((tag) => tag.path === path.trim());
+}
+
+/**
+ * 执行 AI 给出的标签重整建议（合并 / 改名 / 移动）。
+ * 只动标签本身与卡片的标签引用，绝不动卡片正文。逐条执行，失败不影响后面的条目。
+ */
+export async function applyTagReorg(actions: TagReorgAction[]): Promise<TagReorgResult[]> {
+  const results: TagReorgResult[] = [];
+  for (const action of actions) {
+    try {
+      if (action.type === 'merge') {
+        const target = await ensureTagPath(action.to);
+        let merged = 0;
+        for (const from of action.from) {
+          const tags = await db.tags.toArray();
+          const source = findTagByPath(tags, from);
+          if (!source) throw new Error(`找不到标签“${from}”`);
+          if (source.id === target.id) continue;
+          await mergeTags(source.id, target.id);
+          merged += 1;
+        }
+        results.push({ action, ok: true, message: merged ? `合并 ${merged} 个标签到“${action.to}”` : '无需合并（标签已是目标）' });
+      } else {
+        if (action.from.length !== 1) throw new Error('改名 / 移动只能指定一个来源标签');
+        const tags = await db.tags.toArray();
+        const source = findTagByPath(tags, action.from[0]);
+        if (!source) throw new Error(`找不到标签“${action.from[0]}”`);
+        const target = normalizeTagPath(action.to);
+        const segments = target.split('/').filter(Boolean);
+        if (segments.length === 0) throw new Error('目标标签为空');
+        const name = segments[segments.length - 1];
+        const parentPath = segments.slice(0, -1).join('/');
+        let parentId: string | null = null;
+        if (parentPath) {
+          const parent = await ensureTagPath(parentPath);
+          parentId = parent.id;
+        }
+        await updateTag(source.id, { name, parentId });
+        results.push({ action, ok: true, message: `${action.type === 'rename' ? '改名' : '移动'}：“${source.path}” → “${target}”` });
+      }
+    } catch (error) {
+      results.push({ action, ok: false, message: error instanceof Error ? error.message : '执行失败' });
+    }
+  }
+  return results;
 }

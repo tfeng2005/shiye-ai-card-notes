@@ -1,5 +1,5 @@
 export const APP_NAME = '拾页';
-export const APP_TAGLINE = 'AI 卡片笔记';
+export const APP_TAGLINE = 'AI 对话记录';
 export const DB_NAME = 'shiye-notes';
 export const SECRET_DB_NAME = 'shiye-secrets';
 export const EXPORT_FORMAT = 'ai-card-notes';
@@ -102,6 +102,8 @@ export interface AISession {
   status: AISessionStatus;
   targetCardTypeId: string;
   targetTagIds: string[];
+  /** 本次整理的补充说明（用户在 AI 整理页临时填写） */
+  instructions?: string;
   model: string;
   temperature: number;
   stream: boolean;
@@ -118,6 +120,29 @@ export interface AppSettings {
   model: string;
   temperature: number;
   stream: boolean;
+  /** 用户给 AI 的整理规则：怎么分类、怎么打标签、怎么排版 */
+  organizeRules?: string;
+}
+
+/** AI 对标签库的重整建议 */
+export interface TagReorgAction {
+  type: 'merge' | 'rename' | 'move';
+  from: string[];
+  to: string;
+  reason?: string;
+}
+
+/** 助手对话的一条消息 */
+export interface AssistantMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  remember?: string;
+  rememberSaved?: boolean;
+  tagActions?: TagReorgAction[];
+  reorgDone?: boolean;
+  createdAt: ISODate;
+  status?: 'ok' | 'error';
 }
 
 export interface SearchDoc {

@@ -23,6 +23,7 @@ export interface CreateSessionInput {
   model: string;
   temperature: number;
   stream: boolean;
+  instructions?: string;
 }
 
 export async function createSession(input: CreateSessionInput): Promise<AISession> {
@@ -48,6 +49,7 @@ export async function createSession(input: CreateSessionInput): Promise<AISessio
       model: input.model,
       temperature: input.temperature,
       stream: input.stream,
+      instructions: input.instructions?.trim() || undefined,
       errorCode: null,
       errorMessage: null,
       savedCardIds: [],

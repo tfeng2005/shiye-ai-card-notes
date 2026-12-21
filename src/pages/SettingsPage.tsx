@@ -158,6 +158,45 @@ function ModelSettingsForm({ initial }: { initial: AppSettings }) {
   );
 }
 
+function OrganizeRulesForm({ initial }: { initial: AppSettings }) {
+  const [rules, setRules] = useState(initial.organizeRules ?? '');
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await updateSettings({ organizeRules: rules.trim() || undefined });
+      toast(rules.trim() ? '整理规则已保存' : '整理规则已清空', 'success');
+    } catch (error) {
+      toast(errorText(error, '保存整理规则失败，请重试。'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <textarea
+        value={rules}
+        onChange={(event) => setRules(event.target.value)}
+        rows={6}
+        spellCheck={false}
+        placeholder={'例如：\n分类：概念/定义用「知识卡」，操作步骤用「步骤卡」\n标签：最多两级；一级只用 数学 / 英语 / 专业课\n整理：标题不超过 12 字；英文术语保留原文'}
+        className="form-input w-full resize-y text-[13px] leading-6"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] leading-5 text-[#989184]">
+          这段规则会同时用于「AI 整理」和「整理助手」；清空则恢复默认行为。
+        </p>
+        <Button onClick={() => void save()} loading={saving}>
+          <Save size={14} />
+          保存整理规则
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function AISettingsPanel() {
   const settings = useSettings();
   const { present: keyPresent, refresh: refreshKeyPresent } = useApiKeyPresent();
@@ -337,6 +376,13 @@ function AISettingsPanel() {
         </div>
         <div className="mt-5">
           <ModelSettingsForm key={`${settings.model}-${settings.temperature}-${settings.stream}`} initial={settings} />
+        </div>
+        <div className="mt-5 border-t border-[#f0ebe1] pt-4">
+          <div className="mb-2 flex items-center gap-2">
+            <h3 className="font-serif text-[15px] font-semibold text-[#2b3545]">AI 整理规则</h3>
+            <span className="text-[11px] text-[#9a9386]">告诉 AI 怎么分类、怎么打标签、怎么排版</span>
+          </div>
+          <OrganizeRulesForm key={settings.organizeRules ?? ''} initial={settings} />
         </div>
         <div className="mt-4 border-t border-[#f0ebe1] pt-3 text-[10.5px] leading-5 text-[#a29b8e]">
           接口地址固定为 <span className="font-mono">https://api.deepseek.com</span>，

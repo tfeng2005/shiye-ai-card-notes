@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
 import {
+  applyTagReorg,
   createTag,
   deleteTag,
   ensureTagPaths,
@@ -145,5 +146,49 @@ describe('tag service', () => {
   it('blocks merge into own descendant', async () => {
     const { study, math } = await tree();
     await expect(mergeTags(study.id, math.id)).rejects.toThrow(/子标签/);
+  });
+});
+
+describe('applyTagReorg（AI 标签重整）', () => {
+  beforeEach(async () => {
+    await resetTables();
+  });
+
+  it('合并：把来源标签的卡片引用并到目标，来源消失', async () => {
+    const a = await createTag({ name: '数学', parentId: null });
+    const b = await createTag({ name: '线代', parentId: null });
+    await db.cards.bulkPut([makeCard('c1', [a.id]), makeCard('c2', [a.id, b.id])]);
+    const results = await applyTagReorg([
+      { type: 'merge', from: [a.path], to: b.path },
+    ]);
+    expect(results[0].ok).toBe(true);
+    const tags = await db.tags.toArray();
+    expect(tags.some((t) => t.id === a.id)).toBe(false);
+    const c1 = await db.cards.get('c1');
+    expect(c1?.tagIds).toEqual([b.id]);
+  });
+
+  it('改名/移动：把标签挂到新路径下，卡片不变', async () => {
+    const t = await createTag({ name: '单词', parentId: null });
+    await db.cards.put(makeCard('c1', [t.id]));
+    const results = await applyTagReorg([
+      { type: 'rename', from: [t.path], to: '英语/词汇' },
+    ]);
+    expect(results[0].ok).toBe(true);
+    const updated = await db.tags.get(t.id);
+    expect(updated?.path).toBe('英语/词汇');
+    const c1 = await db.cards.get('c1');
+    expect(c1?.tagIds).toEqual([t.id]);
+    expect(c1?.markdown).toBe('');
+  });
+
+  it('找不到标签时该条失败，不中断后面的条目', async () => {
+    const t = await createTag({ name: '英语', parentId: null });
+    const results = await applyTagReorg([
+      { type: 'rename', from: ['不存在的标签'], to: 'x' },
+      { type: 'rename', from: [t.path], to: '语言/英语' },
+    ]);
+    expect(results[0].ok).toBe(false);
+    expect(results[1].ok).toBe(true);
   });
 });

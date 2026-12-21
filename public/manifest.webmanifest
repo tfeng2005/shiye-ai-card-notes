@@ -1,7 +1,7 @@
 {
-  "name": "拾页 · AI 卡片笔记",
+  "name": "拾页 · AI 对话记录",
   "short_name": "拾页",
-  "description": "把复制来的内容，整理成可检索的知识卡片。本地优先，支持 Markdown、LaTeX 与 DeepSeek 整理。",
+  "description": "把 AI 对话里值得留下的内容，整理成可检索的卡片。本地优先，支持 Markdown、LaTeX 与 DeepSeek 整理。",
   "lang": "zh-CN",
   "dir": "ltr",
   "theme_color": "#171a22",

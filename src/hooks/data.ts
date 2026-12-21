@@ -5,6 +5,7 @@ import { hasApiKey } from '@/core/secrets';
 import {
   type AISession,
   type AppSettings,
+  type AssistantMessage,
   type Card,
   type CardType,
   type SubCard,
@@ -59,6 +60,10 @@ export function useAISession(sessionId: string | undefined): AISession | undefin
     async () => (sessionId ? await db.aiSessions.get(sessionId) : undefined),
     [sessionId],
   );
+}
+
+export function useAssistantMessages(): AssistantMessage[] | undefined {
+  return useLiveQuery(() => db.assistantMessages.orderBy('createdAt').toArray(), []);
 }
 
 export function useSettings(): AppSettings | undefined {

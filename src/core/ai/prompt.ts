@@ -17,13 +17,18 @@ export interface AIRequestPayload {
   options: {
     language: 'zh-CN';
     maxSubcards: number;
+    /** 用户的整理规则 + 本次补充说明 */
+    instructions?: string;
   };
 }
 
 export function buildAIRequestPayload(
-  session: Pick<AISession, 'inputText' | 'targetCardTypeId' | 'targetTagIds'>,
+  session: Pick<AISession, 'inputText' | 'targetCardTypeId' | 'targetTagIds'> & {
+    instructions?: string;
+  },
   cardTypes: CardType[],
   tags: Tag[],
+  organizeRules?: string,
 ): AIRequestPayload {
   const tagById = new Map(tags.map((tag) => [tag.id, tag]));
   const targetType = cardTypes.find((type) => type.id === session.targetCardTypeId);
@@ -51,11 +56,14 @@ export function buildAIRequestPayload(
     options: {
       language: 'zh-CN',
       maxSubcards: 4,
+      instructions: [organizeRules?.trim(), session.instructions?.trim()]
+        .filter(Boolean)
+        .join('\n\n') || undefined,
     },
   };
 }
 
-export function buildSystemPrompt(): string {
+export function buildSystemPrompt(rules?: string): string {
   const schemaExample: AIOutput = {
     title: '简短标题',
     cardType: '必须使用 available.cardTypes 中的 name',
@@ -64,7 +72,7 @@ export function buildSystemPrompt(): string {
     tags: ['完整标签路径，例如 学习/数学/线性代数'],
     subcards: [{ title: '补充标题', markdown: '补充内容，可为空数组' }],
   };
-  return [
+  const base = [
     '你是中文知识整理助手，负责把用户复制来的原文整理成结构化知识卡片。',
     '',
     '必须严格遵守：',
@@ -81,5 +89,58 @@ export function buildSystemPrompt(): string {
     JSON.stringify(schemaExample),
     '',
     '再次强调：只基于原文事实，不编造；只输出 JSON。',
+  ];
+  return [...base, ...rulesSection(rules)].join('\n');
+}
+
+/** 把用户写的整理规则包成一段，追加到系统提示词后面 */
+export function rulesSection(rules?: string): string[] {
+  const clean = rules?.trim();
+  if (!clean) return [];
+  return [
+    '',
+    '用户的整理规则（必须遵守；但不得违反上面的硬性要求：不编造、只输出 JSON）：',
+    clean,
+  ];
+}
+
+export interface AssistantPromptContext {
+  rules?: string;
+  cardTypes: Array<{ id: string; name: string; description: string }>;
+  tagPaths: string[];
+}
+
+/** 对话式整理助手的系统提示词 */
+export function buildAssistantSystemPrompt(ctx: AssistantPromptContext): string {
+  const schemaExample = {
+    reply: '给用户的回答（可以解释、给建议、说明你做了什么）',
+    remember: '要保存为整理规则的文本（可选；没有就省略或 null）',
+    tagActions: [
+      { type: 'merge', from: ['学习/数学', '数学/线代'], to: '数学/线性代数', reason: '同义合并' },
+      { type: 'rename', from: ['英语单词'], to: '英语/词汇', reason: '统一两级结构' },
+      { type: 'move', from: ['考研/数学'], to: '数学', reason: '一级标签过多' },
+    ],
+  };
+  const tagList = ctx.tagPaths.length ? ctx.tagPaths.join('、') : '（还没有标签）';
+  const typeList = ctx.cardTypes.map((t) => `${t.name}（${t.description || '普通卡片'}）`).join('、');
+  return [
+    '你是「拾页」卡片笔记里的整理助手。用户在手机上和你说需要的整理方式，你要：',
+    '1) 解释怎么整理/分类/打标签，回答要短、具体、能直接照做；',
+    '2) 用户说“记住/以后都这样”时，把规则整理成简洁条款放进 remember；',
+    '3) 用户说“标签乱/帮我整理标签”时，给出可执行的重整建议放进 tagActions，并说明理由。',
+    '',
+    '当前可选的卡片类型：' + (typeList || '（没有）'),
+    '当前标签库：' + tagList,
+    '当前已保存的整理规则：' + (ctx.rules?.trim() || '（无）'),
+    '',
+    '硬性要求：',
+    '- 只输出一个合法 JSON 对象，不要解释文字、不要 Markdown 代码块。字段：reply（必填）、remember（可选）、tagActions（可选）。',
+    '- tagActions 的 type 只能是 merge / rename / move；from 是现有标签的完整路径，to 是目标完整路径；不要凭空删除卡片或修改卡片正文。',
+    '- 合并（merge）时 from 可以有多条；改名（rename）和移动（move）时 from 只有一条。',
+    '- 没有建议就省略 tagActions 或给空数组；没有规则要记就省略 remember。',
+    '- 回答不要超过 200 字。',
+    '',
+    '输出结构示例（只示意字段）：',
+    JSON.stringify(schemaExample),
   ].join('\n');
 }
