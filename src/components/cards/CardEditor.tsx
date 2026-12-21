@@ -286,6 +286,8 @@ export function CardEditor({ cardId }: { cardId: string }) {
       }
       draftRef.current = card;
       subCardsRef.current = subs;
+      // 已有内容的卡片，点开先看预览（渲染后的 Markdown/LaTeX）；空卡片仍从编辑开始
+      setMdView(card.markdown && card.markdown.trim() ? 'preview' : 'edit');
       setDraft(card);
       setSubCards(subs);
       setCollapsedSubs(new Set());
