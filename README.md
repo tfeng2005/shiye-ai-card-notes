@@ -8,6 +8,17 @@
 
 ![AI 草稿预览](docs/screenshots/ai-preview.png)
 
+## Android APK（离线可用）
+
+GitHub Releases 页面提供打包好的 **拾页 Android APK**（`com.shiye.cardnotes`，版本 1.0，Android 8.0 / API 26 及以上），下载后直接安装即可：
+
+- 网页应用全部打进 APK 的 `assets/www`，由内置 WebView 外壳在本地提供，**不需要电脑、服务器或同步，打开即用，断网也能看/编辑/搜索/导出**。
+- 只有「AI 整理 / AI 分类」需要联网调用 DeepSeek API（在「设置 → AI 配置」填入自己的 API Key，Key 只存在手机本机）。
+- 权限只有网络（`INTERNET`）；卡片数据保存在 App 自己的 WebView 本地存储里；**卸载 App 会清空本地数据**，换机或卸载前请在「设置 → 数据与备份」导出 JSON。
+- 本仓库的 `android-template/` 是用来生成该 APK 的 Android WebView 外壳（模板说明见其中 README，构建需要 Android SDK / Gradle）。
+
+从网页版变成 APK 的改动：点开已有卡片默认进入预览模式；修复 WebView 下的资源路径与启动图标。
+
 ## 本轮交付
 
 按已确认的 MVP 范围，交付完整的 **Web/PWA 版本**：

@@ -6,3 +6,11 @@ blob-report
 .vite
 *.log
 .DS_Store
+
+# Android 模板构建产物
+android-template/app/build
+android-template/.gradle
+android-template/local.properties
+*.apk
+release/
+
