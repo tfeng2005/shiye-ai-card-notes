@@ -4,6 +4,9 @@
 
 一个本地优先的 **Web/PWA** 卡片笔记应用：粘贴任意文本，让 DeepSeek 整理成结构化草稿；先预览、编辑、确认，再写入卡片库。数据保存在浏览器 IndexedDB 中，离线仍可查看、编辑、搜索和导出。
 
+- **在线网页版（GitHub Pages）**：<https://tfeng2005.github.io/shiye-ai-card-notes/> — 手机浏览器直接打开，可「添加到主屏幕」当 App 用；首次打开会缓存资源，之后断网也能用。
+- **Android APK**：见 [Releases v0.1.0](https://github.com/tfeng2005/shiye-ai-card-notes/releases/tag/v0.1.0)。
+
 ![卡片库与编辑器](docs/screenshots/cards.png)
 
 ![AI 草稿预览](docs/screenshots/ai-preview.png)
