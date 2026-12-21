@@ -1,6 +1,6 @@
 /* 由构建脚本生成，请勿手动修改。 */
-const VERSION = "0a703d97b3";
-const CACHE_NAME = "shiye-static-0a703d97b3";
+const VERSION = "d87ca54593";
+const CACHE_NAME = "shiye-static-d87ca54593";
 const INDEX_URL = "index.html";
 const PRECACHE = [
   "assets/KaTeX_AMS-Regular-BQhdFMY1.woff2",
@@ -62,8 +62,8 @@ const PRECACHE = [
   "assets/KaTeX_Typewriter-Regular-C0xS9mPB.woff",
   "assets/KaTeX_Typewriter-Regular-CO6r4hn1.woff2",
   "assets/KaTeX_Typewriter-Regular-D3Ib7_Hf.ttf",
-  "assets/index-B4QDp51S.css",
-  "assets/index-CHyn6b7D.js",
+  "assets/index-CgNhUzaw.css",
+  "assets/index-YZS8N76Q.js",
   "favicon.svg",
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
